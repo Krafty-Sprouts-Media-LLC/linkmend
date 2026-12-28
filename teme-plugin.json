@@ -14,10 +14,36 @@
     "homepage": "https://github.com/Krafty-Sprouts-Media-LLC/linkmend",
     "adminApi": 1,
     "capabilities": ["content.read", "jobs", "admin.code"],
+    "hooks": [
+        "ContentPublished",
+        "ContentUnpublished",
+        "ContentTrashed",
+        "ContentRestored",
+        "ContentDeleted",
+        "ContentVisibilityChanged"
+    ],
+    "jobs": [
+        {"key": "check-site", "label": "Check the whole site for broken links"},
+        {"key": "check-posts", "label": "Check the posts your articles link to"},
+        {"key": "read-item", "label": "Read an article for links"}
+    ],
+    "schedules": [
+        {"job": "check-site", "every": "day", "everyFrom": "check_every"}
+    ],
     "owns": {
         "tables": ["linkmend_items", "linkmend_addresses", "linkmend_links", "linkmend_checks"]
     },
     "contributes": {
+        "settings": [
+            {
+                "key": "check_every",
+                "type": "select",
+                "label": "Check every",
+                "description": "Publishing an article already checks it. This also catches everything else, such as an import.",
+                "options": {"day": "Day", "week": "Week"},
+                "default": "day"
+            }
+        ],
         "permissions": [
             {
                 "id": "manage",

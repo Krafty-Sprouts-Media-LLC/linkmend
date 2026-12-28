@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace KraftySprouts\Linkmend;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use KraftySprouts\Linkmend\Links\FoundLink;
 use Teme\Contracts\Content\ItemRef;
 
@@ -113,6 +114,86 @@ final class Store
             'checked_at' => now(),
             'first_broken_at' => in_array($state, self::FINE, true) ? null : DB::raw('coalesce(first_broken_at, now())'),
         ]);
+    }
+
+    /** Marks a post whose state can't be told any more as one to check again. */
+    public static function forgetState(string $itemId): void
+    {
+        DB::table('linkmend_addresses')->where('kind', 'post')->where('target', strtolower($itemId))->where('state', 'opens')->update(['state' => 'unchecked']);
+    }
+
+    /**
+     * The next posts articles link to, by the ID of their row.
+     *
+     * @return array<int, string>
+     */
+    public static function postsAfter(int $id, int $limit): array
+    {
+        return DB::table('linkmend_addresses')->where('kind', 'post')->where('id', '>', $id)->orderBy('id')->limit($limit)->pluck('target', 'id')->all();
+    }
+
+    /**
+     * The posts one article links to.
+     *
+     * @return list<string>
+     */
+    public static function linkedFrom(string $itemId): array
+    {
+        return DB::table('linkmend_addresses')
+            ->whereIn('id', DB::table('linkmend_links')->where('item_id', strtolower($itemId))->select('address_id'))
+            ->orderBy('id')->pluck('target')->all();
+    }
+
+    /** Starts a check of the whole site, and answers its ID. The last ten are kept. */
+    public static function startCheck(int $total): string
+    {
+        $id = strtolower((string) Str::ulid());
+        DB::table('linkmend_checks')->insert(['id' => $id, 'total' => $total, 'started_at' => now(), 'moved_at' => now()]);
+        DB::table('linkmend_checks')->whereNotIn('id', DB::table('linkmend_checks')->orderByDesc('started_at')->limit(10)->select('id'))->delete();
+
+        return $id;
+    }
+
+    /** Notes that a check is still going, and has read this many more articles. */
+    public static function moveCheck(string $check, int $read): void
+    {
+        DB::table('linkmend_checks')->where('id', $check)->update(['read' => DB::raw('"read" + '.$read), 'moved_at' => now()]);
+    }
+
+    public static function readIn(string $check): int
+    {
+        return (int) DB::table('linkmend_checks')->where('id', $check)->value('read');
+    }
+
+    public static function finishCheck(string $check): void
+    {
+        DB::table('linkmend_checks')->where('id', $check)->update(['moved_at' => now(), 'finished_at' => now()]);
+    }
+
+    /** Forgets the links of every article not seen since this check started. */
+    public static function withdrawUnseen(string $check): void
+    {
+        DB::transaction(function () use ($check): void {
+            $gone = DB::table('linkmend_items')->where('public', true)
+                ->where('seen_at', '<', DB::table('linkmend_checks')->where('id', $check)->select('started_at'))->pluck('item_id');
+
+            foreach ($gone->chunk(500) as $some) {
+                DB::table('linkmend_links')->whereIn('item_id', $some)->delete();
+                DB::table('linkmend_items')->whereIn('item_id', $some)->update(['public' => false, 'revision_id' => null]);
+            }
+
+            self::prune();
+        });
+    }
+
+    /**
+     * The titles of public articles too large to read.
+     *
+     * @return list<string>
+     */
+    public static function unread(): array
+    {
+        return DB::table('linkmend_items')->where('public', true)->where('unread', true)->orderBy('title')->pluck('title')->all();
     }
 
     /** Drops what no link needs: posts nothing links to, unless someone ignored them, and articles gone that nothing links to. */

@@ -23,6 +23,13 @@ final readonly class PostCheck
 {
     public function __construct(private ContentReader $reader) {}
 
+    /** Works out the post's state and records it; one that can't be told waits for the next check. */
+    public function record(string $itemId, string $personId, bool $trusted): void
+    {
+        $state = $this->state($itemId, $personId, $trusted);
+        $state === null ? Store::forgetState($itemId) : Store::setState($itemId, $state);
+    }
+
     /**
      * What a link to this post does for readers: opens, unpublished, private, no-page or deleted.
      * Null when it can't be told, because Teme refuses a post that is gone and one this person may not edit alike.
