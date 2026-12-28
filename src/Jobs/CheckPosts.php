@@ -41,15 +41,15 @@ final readonly class CheckPosts implements JobHandler
             throw JobFailed::permanently('This only runs as part of a check of the whole site.');
         }
 
-        $trusted = in_array('manage', $context->permissions(), true);
+        $for = new ActingFor($context);
         $posts = Store::postsAfter((int) $after, self::EACH);
 
         foreach ($posts as $post) {
-            $this->posts->record($post, $context->personId(), $trusted);
+            $this->posts->record($post, $for->personId, $for->trusted);
         }
 
         if (count($posts) === self::EACH) {
-            Store::moveCheck($check, 0);
+            Store::moveCheck($check);
             $this->jobs->queue(self::KEY, ['check' => $check, 'after' => array_key_last($posts)], null, new QueueOptions(uniqueKey: 'check-posts:'.$check));
 
             return;

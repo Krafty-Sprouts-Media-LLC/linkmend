@@ -56,12 +56,18 @@ final readonly class CheckSite implements JobHandler
                 return;
             }
 
+            // Only starts it: a run cut off while reading is tried again with its payload, and so knows its own check.
             $check = Store::startCheck($total);
-            $after = null;
+            $this->jobs->queue(self::KEY, ['check' => $check], null, new QueueOptions(uniqueKey: 'check-site:'.$check));
+            $context->summary('Started a check of the whole site.');
+
+            return;
         }
 
         $page = $this->content->published(new ItemQuery(after: is_string($after) ? $after : null, limit: self::EACH));
-        $before = Store::readIn($check);
+        // Carried from run to run, never added up in the table, so a run tried again counts once.
+        $before = (int) ($context->payload()['read'] ?? 0);
+        $read = $before + count($page->items);
 
         foreach ($page->items as $done => $item) {
             if ($done % 25 === 0) {
@@ -71,18 +77,18 @@ final readonly class CheckSite implements JobHandler
             $this->articles->read($item->id);
         }
 
-        Store::moveCheck($check, count($page->items));
+        Store::moveCheck($check, $read);
 
         if ($page->next !== null) {
-            $this->jobs->queue(self::KEY, ['check' => $check, 'after' => $page->next], null, new QueueOptions(uniqueKey: 'check-site:'.$check));
-            $context->summary('Read '.number_format($before + count($page->items)).' of '.number_format($total).' articles so far.');
+            $this->jobs->queue(self::KEY, ['check' => $check, 'after' => $page->next, 'read' => $read], null, new QueueOptions(uniqueKey: 'check-site:'.$check));
+            $context->summary('Read '.number_format($read).' of '.number_format($total).' articles so far.');
 
             return;
         }
 
         Store::withdrawUnseen($check);
         $this->jobs->queue(CheckPosts::KEY, ['check' => $check], null, new QueueOptions(uniqueKey: 'check-posts:'.$check));
-        $context->summary(self::closing(Store::readIn($check), Store::unread()));
+        $context->summary(self::closing($read, Store::unread()));
     }
 
     /**

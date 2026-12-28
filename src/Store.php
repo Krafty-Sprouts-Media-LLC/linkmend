@@ -167,15 +167,10 @@ final class Store
         return $id;
     }
 
-    /** Notes that a check is still going, and has read this many more articles. */
-    public static function moveCheck(string $check, int $read): void
+    /** Notes that a check is still going, and how many articles it has read in all. */
+    public static function moveCheck(string $check, ?int $read = null): void
     {
-        DB::table('linkmend_checks')->where('id', $check)->update(['read' => DB::raw('"read" + '.$read), 'moved_at' => now()]);
-    }
-
-    public static function readIn(string $check): int
-    {
-        return (int) DB::table('linkmend_checks')->where('id', $check)->value('read');
+        DB::table('linkmend_checks')->where('id', $check)->update([...($read === null ? [] : ['read' => $read]), 'moved_at' => now()]);
     }
 
     public static function finishCheck(string $check): void

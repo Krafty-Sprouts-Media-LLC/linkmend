@@ -3,4 +3,5 @@
 /docs export-ignore
 /pint.json export-ignore
 /dev export-ignore
+/AGENTS.md export-ignore
 /phpunit.xml export-ignore

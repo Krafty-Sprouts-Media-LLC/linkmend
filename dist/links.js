@@ -1,5 +1,5 @@
 // The Broken links page: links in published articles to posts that were deleted or aren’t public. Written by hand, not built.
-import { createElement as h, Fragment, useEffect, useState } from 'react';
+import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import {
     Badge, BulkBar, Button, Checkbox, DataTable, EmptyState, FilterRow, InPageNav, Input, Notice, PageHeader, Panel, PanelBody, PanelHeader,
@@ -94,12 +94,16 @@ export default function Links() {
     const [busy, setBusy] = useState(false);
     const running = check.state === 'running';
 
-    // Another list has other rows, and Back may bring another search.
-    useEffect(() => { setPicked(new Set()); setSearch(q); }, [tab, q, page, order]);
+    // Another list has other rows.
+    useEffect(() => { setPicked(new Set()); }, [tab, q, page, order]);
+
+    // The box follows the address only when something else changed it, such as Back: never over what is being typed.
+    const asked = useRef(q);
+    useEffect(() => { if (q !== asked.current) { asked.current = q; setSearch(q); } }, [q]);
 
     useEffect(() => {
-        if (search.trim() === q) { return undefined; }
-        const wait = setTimeout(() => go({ q: search.trim(), page: null }, { replace: true }), 300);
+        if (search.trim() === asked.current) { return undefined; }
+        const wait = setTimeout(() => { asked.current = search.trim(); go({ q: asked.current, page: null }, { replace: true }); }, 300);
         return () => clearTimeout(wait);
     }, [search]);
 
@@ -176,7 +180,7 @@ export default function Links() {
         h(DataTable, {
             columns, rows, rowKey: (row) => row.id, caption: 'Posts your articles link to', empty, selectedKeys: picked, footer: pager,
             onSort: () => go({ order: order === 'least' ? null : 'least', page: null }),
-            cards: { titleColumn: 'title', select: ticks ? 'select' : undefined, facts: ['state', 'articles'], selectLabel: 'Select every post shown' },
+            cards: { titleColumn: 'title', select: ticks ? 'select' : undefined, facts: ['state', 'articles'], selectLabel: 'Select every post shown', sort: { options: [{ key: 'articles', label: 'Articles' }], current: 'articles', direction: order === 'least' ? 'asc' : 'desc' } },
         }),
         h(Panel, null, h(PanelHeader, null, h('h2', null, 'Coming soon')), h(PanelBody, null,
             h('ul', { className: 'lm-soon' }, SOON.map(([name, what]) => h('li', { key: name }, h('p', null, h('strong', null, name), ' ', soon()), h('p', { className: 'lm-quiet' }, what)))))),

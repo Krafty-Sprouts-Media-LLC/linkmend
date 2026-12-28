@@ -36,12 +36,12 @@ final readonly class ReadItem implements JobHandler
             throw JobFailed::permanently('No article was named to read.');
         }
 
-        $trusted = in_array('manage', $context->permissions(), true);
+        $for = new ActingFor($context);
         // One that visitors can't open may still be what other articles link to.
         $check = $this->articles->read($item) ? Store::linkedFrom($item) : [$item];
 
         foreach ($check as $post) {
-            $this->posts->record($post, $context->personId(), $trusted);
+            $this->posts->record($post, $for->personId, $for->trusted);
         }
     }
 }

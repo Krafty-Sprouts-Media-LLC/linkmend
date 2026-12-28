@@ -40,6 +40,20 @@ final readonly class ArticleReader
             Store::saveArticle($body->item, $body->revisionId, LinkFinder::in($body->document));
         }
 
+        return $this->still($itemId);
+    }
+
+    /** Whether visitors can still open it: it may have gone while it was being read, before this saved it as public. */
+    private function still(string $itemId): bool
+    {
+        try {
+            $this->cards->card($itemId);
+        } catch (ReadRefused) {
+            Store::withdraw($itemId);
+
+            return false;
+        }
+
         return true;
     }
 

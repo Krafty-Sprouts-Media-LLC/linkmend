@@ -12,11 +12,17 @@
 
 declare(strict_types=1);
 
+use App\Domain\Contents\Operations\Input\SaveDraftInput;
+use App\Domain\Contents\Operations\SaveDraft;
 use App\Domain\Plugins\Doors\PluginContentReader;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use KraftySprouts\Linkmend\Jobs\CheckSite;
 use KraftySprouts\Linkmend\Reading\ArticleReader;
 use KraftySprouts\Linkmend\Store;
+use Teme\Contracts\Jobs\JobContext;
+use Teme\Contracts\Jobs\Jobs;
+use Teme\Contracts\Jobs\QueueOptions;
 use Teme\Testing\TemeTestCase;
 
 uses(TemeTestCase::class);
@@ -83,6 +89,13 @@ it('hears a linked post go, and come back', function (): void {
     $this->trash($post);
     expect(stateOf($post))->toBe('deleted');
 
+    // Teme's trash keeps the status, so a published post is live again at once.
+    $this->restore($post);
+    expect(stateOf($post))->toBe('opens')
+        ->and(DB::table('linkmend_items')->where('title', 'Post')->value('public'))->toBeTrue();
+
+    $this->unpublish($post);
+    $this->trash($post);
     $this->restore($post);
     expect(stateOf($post))->toBe('unpublished')
         ->and(DB::table('linkmend_items')->where('title', 'Post')->value('public'))->toBeFalse();
@@ -90,6 +103,61 @@ it('hears a linked post go, and come back', function (): void {
     $this->trash($post);
     $this->deleteForGood($post);
     expect(stateOf($post))->toBe('deleted');
+});
+
+it('reads an article published by its schedule, when no person is there', function (): void {
+    $this->linkmend->enable();
+    [$public, $draft, $article] = [$this->publish('Public'), $this->draft('Not yet'), $this->draft('Article')];
+    app(SaveDraft::class)->execute(new SaveDraftInput($article->id, 'Article', linksTo($public, $draft), [], (string) DB::table('contents')->where('id', $article->id)->value('working_revision_id'), (string) User::query()->orderBy('id')->value('id')));
+    $this->schedule($article, now()->addHour());
+    $this->travel(2)->hours();
+    $this->app['auth']->forgetGuards();
+
+    $this->artisan('teme:content:run-due-publications')->assertSuccessful();
+
+    expect(DB::table('linkmend_links')->count())->toBe(2)
+        ->and(stateOf($public))->toBe('opens')
+        ->and(stateOf($draft))->toBe('unchecked')
+        ->and(DB::table('tracked_jobs')->where('state', 'failed')->count())->toBe(0);
+});
+
+it('carries on after its first run is cut off', function (): void {
+    foreach (range(1, 3) as $number) {
+        $this->publish("Article {$number}");
+    }
+
+    $this->linkmend->enable();
+    $queue = new class implements Jobs
+    {
+        /** @var list<array{0: string, 1: array<string, mixed>}> */
+        public array $queued = [];
+
+        public function queue(string $key, array $payload = [], ?string $label = null, ?QueueOptions $options = null): string
+        {
+            $this->queued[] = [$key, $payload];
+
+            return 'run';
+        }
+    };
+    $doors = app(PluginContentReader::class);
+    $context = Mockery::mock(JobContext::class)->shouldIgnoreMissing();
+    $context->shouldReceive('payload')->andReturn([]);
+    (new CheckSite($doors, $doors, new ArticleReader($doors, $doors), $queue))->handle($context);
+
+    // The scheduled run only starts the check, so a retry of the reading knows which check it belongs to.
+    expect($queue->queued)->toBe([['check-site', ['check' => DB::table('linkmend_checks')->value('id')]]])
+        ->and(DB::table('linkmend_items')->count())->toBe(0);
+});
+
+it('counts an article once when a run is tried again', function (): void {
+    $this->publish('Article');
+    $this->linkmend->enable();
+    $check = Store::startCheck(1);
+
+    $this->linkmend->runJob('check-site', ['check' => $check]);
+    $this->linkmend->runJob('check-site', ['check' => $check]);
+
+    expect(DB::table('linkmend_checks')->where('id', $check)->value('read'))->toBe(1);
 });
 
 it('keeps an article published while a check was running', function (): void {
@@ -131,7 +199,9 @@ it('checks every day, or every week when asked', function (): void {
 it('says how many it read, and names articles too large to read', function (): void {
     $this->publish('Short');
 
-    expect($this->linkmend->enable()->runJob('check-site')->message)->toBe('Read 1 article.')
+    $this->linkmend->enable()->runJob('check-site');
+
+    expect(DB::table('tracked_jobs')->pluck('message')->all())->toContain('Read 1 article.')
         ->and(CheckSite::closing(5012, []))->toBe('Read 5,012 articles.')
         ->and(CheckSite::closing(2, ['A very long read']))->toBe('Read 2 articles. 1 is too large to read: “A very long read”.')
         ->and(CheckSite::closing(9, ['A', 'B', 'C', 'D']))->toBe('Read 9 articles. 4 are too large to read: “A”, “B”, “C” and 1 more.');

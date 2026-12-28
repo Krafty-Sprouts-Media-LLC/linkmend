@@ -57,7 +57,10 @@ final readonly class LinkmendPlugin implements HasPluginPages, Plugin, PluginHas
         $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->read($e->item->id, 60));
         $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $e) => $this->gone($e->item->id, 'unpublished'));
         $hooks->on(ContentTrashed::class, fn (ContentTrashed $e) => $this->gone($e->item->id, 'deleted'));
-        $hooks->on(ContentRestored::class, fn (ContentRestored $e) => $this->gone($e->item->id, 'unpublished'));
+        // Teme's trash keeps the status, so a published post is on the site again as soon as it is restored.
+        $hooks->on(ContentRestored::class, fn (ContentRestored $e) => $e->item->status === 'published'
+            ? $this->read($e->item->id)
+            : $this->gone($e->item->id, 'unpublished'));
         $hooks->on(ContentDeleted::class, fn (ContentDeleted $e) => $this->gone($e->id, 'deleted'));
         $hooks->on(ContentVisibilityChanged::class, function (ContentVisibilityChanged $e): void {
             match (true) {

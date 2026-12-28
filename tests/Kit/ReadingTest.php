@@ -76,6 +76,25 @@ it('keeps an article too large to read as public', function (): void {
         ->and((array) DB::table('linkmend_items')->first(['title', 'public', 'unread']))->toBe(['title' => 'A very long read', 'public' => true, 'unread' => true]);
 });
 
+it('doesn’t keep an article that went while it was being read', function (): void {
+    $article = $this->publish('Going');
+    $doors = app(PluginContentReader::class);
+    $slow = new class($doors, fn () => $this->unpublish($article)) implements ItemBodyReader
+    {
+        public function __construct(private ItemBodyReader $bodies, private Closure $meanwhile) {}
+
+        public function body(string $itemId): ItemBody
+        {
+            $body = $this->bodies->body($itemId);
+            ($this->meanwhile)();
+
+            return $body;
+        }
+    };
+
+    expect((new ArticleReader($slow, $doors))->read($article->id))->toBeFalse()->and(Store::isPublic($article->id))->toBeFalse();
+});
+
 it('forgets the links of an article visitors can’t open, and keeps its title while something links to it', function (): void {
     [$old, $article] = [$this->draft('Old guide'), $this->draft('Article')];
     publishWith($old, linksTo($this->draft('One')));
