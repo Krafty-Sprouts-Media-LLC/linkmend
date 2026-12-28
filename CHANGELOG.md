@@ -2,7 +2,7 @@
 
 All notable changes to Linkmend. Versions follow semantic versioning.
 
-## 0.1.0
+## 0.1.0 (2026-12-28)
 
 The first version.
 

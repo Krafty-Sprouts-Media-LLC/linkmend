@@ -12,6 +12,12 @@
     "license": "GPL-2.0-or-later",
     "author": "Krafty Sprouts Media, LLC",
     "homepage": "https://github.com/Krafty-Sprouts-Media-LLC/linkmend",
+    "icon": "art/icon.png",
+    "screenshots": [
+        {"path": "art/list.png", "caption": "Broken links, the most linked first, with what happened to each post."},
+        {"path": "art/fix.png", "caption": "Each article that holds the link, with the sentence around it. Publishing the post mends them all."},
+        {"path": "art/phone.png", "caption": "The same page on a phone, in the dark."}
+    ],
     "adminApi": 1,
     "capabilities": ["content.read", "jobs", "admin.code"],
     "hooks": [
