@@ -1,1 +1,29 @@
-/* Linkmend */
+/* Linkmend's page. Teme's own variables only, so it follows light and dark. */
+.lm { display: grid; gap: 16px; }
+.lm strong, .lm-sheet strong { font-weight: 600; }
+.lm-quiet { color: var(--ink-2); font-size: 13px; }
+.lm-check { display: grid; gap: 12px; padding-top: 16px; }
+.lm-summary { padding-top: 16px; }
+.lm-summary h2 { font-size: 18px; line-height: 1.35; font-weight: 600; }
+.lm-bar { display: flex; gap: 2px; height: 12px; margin: 12px 0; }
+.lm-bar i { min-width: 4px; flex-basis: 0; border-radius: 3px; }
+.lm-ok { background: var(--ok); }
+.lm-bad { background: var(--danger); }
+.lm-new { background: var(--neutral-dot); }
+.lm-key { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--ink-2); font-size: 13px; }
+.lm-key li { display: flex; align-items: center; gap: 8px; }
+.lm-key i { width: 8px; height: 8px; border-radius: 50%; }
+.lm-search { width: 280px; max-width: 100%; }
+.lm-title > button { text-align: start; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; border-radius: 4px; }
+.lm-title > button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lm-title > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lm-title p { white-space: normal; overflow-wrap: anywhere; }
+.lm-actions { display: flex; gap: 16px; margin-top: 4px; }
+.lm-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.lm-soon { display: grid; gap: 12px; }
+.lm-fix { display: grid; gap: 20px; align-content: start; overflow-y: auto; padding: 4px 24px 24px; }
+.lm-fix h3 { font-weight: 600; }
+.lm-articles { display: grid; gap: 16px; }
+.lm-articles li { display: grid; justify-items: start; gap: 2px; overflow-wrap: anywhere; }
+.lm-articles u { text-underline-offset: 3px; }
+@media (max-width: 639.98px) { .lm-search { width: 100%; } }

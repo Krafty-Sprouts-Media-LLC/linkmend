@@ -36,9 +36,9 @@ use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
+use Teme\Contracts\Plugins\ActionAnswer;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Site\SiteInfo;
-use Teme\Contracts\Plugins\ActionAnswer;
 
 /** Joins Linkmend's parts to Teme. It holds no rules of its own. */
 final readonly class LinkmendPlugin implements HasPluginPages, Plugin, PluginHasJobs
