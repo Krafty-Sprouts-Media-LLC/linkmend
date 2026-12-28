@@ -1,0 +1,87 @@
+name: Tests
+
+# Every test, on a real Teme with PostgreSQL, for each push to main and each pull request.
+# TEME is the Teme release they run on: raise it when a new one is out.
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: tests-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    TEME: v4.12.0
+
+jobs:
+    tests:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+
+        services:
+            postgres:
+                image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+                env:
+                    POSTGRES_DB: linkmend_test
+                    POSTGRES_USER: teme
+                    POSTGRES_PASSWORD: teme
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U teme -d linkmend_test"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+
+        steps:
+            - name: Linkmend
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  path: linkmend
+                  persist-credentials: false
+
+            - name: Teme
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: temecms/teme
+                  ref: ${{ env.TEME }}
+                  path: teme
+                  persist-credentials: false
+
+            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+              with:
+                  php-version: '8.4'
+                  extensions: pdo_pgsql, pgsql, sockets, redis, intl
+                  tools: composer:v2
+                  coverage: none
+
+            - name: Install Teme
+              working-directory: teme
+              run: |
+                  composer install --no-interaction --no-progress --prefer-dist
+                  cp .env.example .env
+                  php artisan key:generate
+
+            - name: Teme's own check of the plugin
+              working-directory: teme
+              run: php artisan teme:plugins:check ../linkmend
+
+            - name: Code style
+              working-directory: linkmend
+              run: ../teme/vendor/bin/pint --test --config pint.json src tests database
+
+            - name: The page's script parses
+              working-directory: linkmend
+              run: cp dist/links.js "$RUNNER_TEMP/links.mjs" && node --check "$RUNNER_TEMP/links.mjs"
+
+            - name: Tests
+              working-directory: linkmend
+              env:
+                  TEME_PATH: ${{ github.workspace }}/teme
+              run: ../teme/vendor/bin/pest --configuration phpunit.xml
