@@ -62,7 +62,7 @@ The owner chose the screen by approving the drawing. The first choice follows fr
 
 Two of these details were added as comments on 28/12/2026: on #1912, telling the kinds of redirect apart; on #1418, covering `publish()` as well as `change()`, because it publishes whatever revision is newest at that moment.
 
-Without #1418, someone who saves in the moment while Linkmend works on the same article could have that edit overwritten or published. The gap is small, but the promise above is that it never happens, so the two choices that change articles are not released before it. Redirects don't touch articles and don't wait for it.
+Without #1418, someone who saves in the moment while Linkmend works on the same article could have that edit overwritten or published. The gap is small, but the promise above is that it never happens, so the two choices that change articles stay "Coming soon" until it lands. Redirects don't touch articles and don't wait for it.
 
 So it comes in three parts, each a working product:
 
@@ -70,7 +70,7 @@ So it comes in three parts, each a working product:
 2. **Addresses,** when #1912 lands: they join the list, with suggestions, "Send readers on" and "Sent on".
 3. **Changing articles,** when #1418 lands: "Change the link" and "Take the link out", for both kinds.
 
-If #1418 lands first, parts 2 and 3 swap. A choice that isn't ready isn't shown at all. Each part asks only for what it uses, so an administrator agrees again when a part adds something.
+If #1418 lands first, parts 2 and 3 swap. A part that isn't ready is marked "Coming soon" where it will stand, can't be used, and has a short comment in the code naming the Teme issue it waits for (the owner's decision, 28/12/2026). Each part asks only for what it uses, so an administrator agrees again when a part adds something.
 
 Linkmend asks Teme through one small class of its own. Everything else can be built and tested before #1912 lands, with a stand-in for that class in the tests only. The plugin never ships with a guess in its place.
 

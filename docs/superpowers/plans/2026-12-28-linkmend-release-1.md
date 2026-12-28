@@ -19,7 +19,8 @@
 - Code only against `Teme\Contracts\…`. `App\…` may appear in tests only. `src/Store.php` is the only class that touches the database.
 - Tables: `linkmend_items`, `linkmend_addresses`, `linkmend_links`, `linkmend_checks`.
 - Tests use the database `linkmend_test`, never `balafama`, one run at a time, only through `dev/test.ps1`.
-- Never store a draft's text or title. A choice that isn't ready isn't shown: no "Send readers on", "Change the link", "Take the link out", "Sent on", suggestions or kind filter.
+- Never store a draft's text or title.
+- What waits for Teme is marked, not hidden: a "Soon" tag where it will stand, nothing there that can be pressed, and a comment in the code naming the issue: `// Waits for temecms/teme#1912: …`. The page tells people what is coming in plain words, never an issue number.
 - Interface words: sentence case, plain, curly quotes, as in the design. Every PHP file has the header docblock the sibling plugins use, with `@since 0.1.0`.
 - Commit in `linkmend`'s own repository after each task. Never push, make a remote or edit `balafama/.env`.
 
@@ -272,6 +273,8 @@ Read each component's props in `resources/js/kit` and `resources/js/components` 
 | Rows | The title in quotes, or "A post that was never public"; "In {a}, {b} and {n} more"; Fix; Ignore; the pill; the number of articles |
 | Pills | `deleted` "Post deleted" danger; `unpublished` "Not published" warn; `private` "Private" warn; `no-page` "No page" warn; `opens` "Opens" ok |
 | Fix panel | "Readers see the words with no link."; for `unpublished`, "Publish the post, and every link to it comes back." with "Open the post in the editor"; for `private`, "Only people who are signed in can open it."; then each article, its sentence with the linked words underlined, and "Open in the editor" |
+| Fix panel, waiting on #1418 | "Change the link" and "Take the link out", each with a Soon tag and its one-line description, not controls |
+| Foot of the page | A panel, "Coming soon": "Dead addresses: old links that lead nowhere, with a suggestion and a redirect" (#1912); "One-click fixes: change or take out a link in every article" (#1418); "Links to other sites" (#1913) |
 | Never checked | "Reading your articles" with the progress |
 | Checking | The same progress above the list; the button is off; the data is asked for again every 5 seconds, only while the page is in view |
 | Stopped | A warning: "The last check didn’t finish." with "Check again" |

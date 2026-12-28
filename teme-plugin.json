@@ -1,0 +1,30 @@
+{
+    "manifest": 1,
+    "name": "krafty-sprouts/linkmend",
+    "code": "linkmend",
+    "label": "Linkmend",
+    "description": "Finds links in your articles to posts that were deleted or aren’t published.",
+    "version": "0.1.0",
+    "requires": {
+        "teme": "^1.30"
+    },
+    "plugin": "KraftySprouts\\Linkmend\\LinkmendPlugin",
+    "license": "GPL-2.0-or-later",
+    "author": "Krafty Sprouts Media, LLC",
+    "homepage": "https://github.com/Krafty-Sprouts-Media-LLC/linkmend",
+    "adminApi": 1,
+    "capabilities": ["content.read", "jobs", "admin.code"],
+    "owns": {
+        "tables": ["linkmend_items", "linkmend_addresses", "linkmend_links", "linkmend_checks"]
+    },
+    "contributes": {
+        "permissions": [
+            {
+                "id": "manage",
+                "label": "Find and fix broken links",
+                "description": "See which links in published articles are broken, and check the site again.",
+                "roles": ["editor"]
+            }
+        ]
+    }
+}
