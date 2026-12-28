@@ -1,0 +1,6 @@
+* text=auto eol=lf
+/tests export-ignore
+/docs export-ignore
+/pint.json export-ignore
+/dev export-ignore
+/phpunit.xml export-ignore
