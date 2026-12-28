@@ -3,7 +3,7 @@ import { createElement as h, Fragment, useEffect, useRef, useState } from 'react
 import { router } from '@inertiajs/react';
 import {
     Badge, BulkBar, Button, Checkbox, DataTable, EmptyState, FilterRow, InPageNav, Input, Notice, PageHeader, Panel, PanelBody, PanelHeader,
-    Progress, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, StatusPill, toast, usePluginPage,
+    Progress, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Spinner, StatusPill, toast, usePluginPage,
 } from '@teme/kit';
 
 const STATES = {
@@ -71,19 +71,23 @@ function Fix({ post, close }) {
         : !broken ? null : 'Readers see the words with no link.' + (post.state === 'unpublished' ? ' Publish the post, and every link to it comes back.' : '');
 
     return h(Sheet, { open: true, onOpenChange: (open) => { if (!open) { close(); } } },
-        h(SheetContent, { className: 'lm-sheet' },
+        h(SheetContent, {
+            className: 'lm-sheet',
+            // Nothing here is the sheet’s own trigger, so it is told which row to go back to.
+            onCloseAutoFocus: (event) => { event.preventDefault(); document.querySelector('[data-lm-row="' + post.id + '"]')?.focus(); },
+        },
             h(SheetHeader, null, h(SheetTitle, null, nameOf(post)), h(SheetDescription, null, words[2])),
             h('div', { className: 'lm-fix' },
                 help ? h(Notice, { tone: 'info', action: post.editAddress ? h(Button, { asChild: true, size: 'sm' }, h('a', { href: post.editAddress }, 'Open the post in the editor')) : null }, help) : null,
                 broken ? h('ul', { className: 'lm-soon', 'aria-label': 'Fixes coming soon' },
                     h('li', null, h('p', null, h('strong', null, 'Change the link'), ' ', soon()), h('p', { className: 'lm-quiet' }, 'Point it to another post in every article.')),
                     h('li', null, h('p', null, h('strong', null, 'Take the link out'), ' ', soon()), h('p', { className: 'lm-quiet' }, 'Keep the words, without the link.'))) : null,
-                h('h3', null, post.articles === 1 ? 'The article with this link' : post.articles === 0 ? 'No article links to it now' : 'The ' + number(post.articles) + ' articles with this link'),
+                post.shown === undefined ? h('p', { className: 'lm-wait', role: 'status' }, h(Spinner, null), ' Finding the articles') : h(Fragment, null, h('h3', null, post.articles === 1 ? 'The article with this link' : post.articles === 0 ? 'No article links to it now' : 'The ' + number(post.articles) + ' articles with this link'),
                 h('ul', { className: 'lm-articles' }, post.shown.map((link, index) => h('li', { key: index },
                     h('strong', null, link.title),
                     h('p', { className: 'lm-quiet' }, link.place === 'picture' ? 'On a picture' : link.place === 'button' ? h(Fragment, null, 'On the button ', h('u', null, link.words)) : h(Fragment, null, link.before, h('u', null, link.words), link.after)),
                     h(Button, { asChild: true, variant: 'link', size: 'sm' }, h('a', { href: link.editAddress, 'aria-label': 'Open ' + link.title + ' in the editor' }, 'Open in the editor'))))),
-                post.shown.length === 100 ? h('p', { className: 'lm-quiet' }, 'The first 100 links are shown.') : null)));
+                post.shown.length === 100 ? h('p', { className: 'lm-quiet' }, 'The first 100 links are shown.') : null))));
 }
 
 export default function Links() {
@@ -92,6 +96,9 @@ export default function Links() {
     const [search, setSearch] = useState(q);
     const [picked, setPicked] = useState(new Set());
     const [busy, setBusy] = useState(false);
+    // The panel opens and closes at once; its articles follow when the server has answered.
+    const [opening, setOpening] = useState(null);
+    const [closed, setClosed] = useState(null);
     const running = check.state === 'running';
 
     // Another list has other rows.
@@ -113,13 +120,17 @@ export default function Links() {
         return () => clearInterval(ask);
     }, [running]);
 
+    const open = (row) => { setClosed(null); setOpening(row); go({ fix: row.id }, { onFinish: () => setOpening(null) }); };
+    const close = () => { setClosed(opening?.id ?? fix?.id ?? null); setOpening(null); go({ fix: null }); };
+    const shown = opening !== null && fix?.id !== opening.id ? opening : fix;
+
     const run = async (action, input, done, undo) => {
         setBusy(true);
         const answer = await act(action, input);
         setBusy(false);
         if (!answer.accepted) { toast.error(answer.reason); reload(); return; }
         setPicked(new Set());
-        if (done) { toast(done, undo ? { action: { label: 'Undo', onClick: () => run(undo, input) } } : undefined); }
+        if (done) { toast(done, undo ? { duration: 10000, action: { label: 'Undo', onClick: () => run(undo, input) } } : undefined); }
         reload();
     };
     const ignore = (ids) => run('ignore', { ids }, ids.length === 1 ? 'Ignored' : number(ids.length) + ' ignored', 'restore');
@@ -127,7 +138,7 @@ export default function Links() {
     const tick = (ids, on) => setPicked((before) => { const next = new Set(before); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
 
     const again = h(Button, { variant: 'neutral', disabled: running || busy, onClick: () => run('check', {}) }, 'Check again');
-    const last = check.finishedAt ? 'Last checked ' + new Date(check.finishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) + '.' : 'Not checked yet.';
+    const last = check.finishedAt ? 'Last checked ' + new Date(check.finishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) + '.' : running ? 'The first check is running.' : 'Not checked yet.';
     const ids = rows.map((row) => row.id);
     const ticks = tab !== 'all' && rows.length > 0;
 
@@ -140,15 +151,15 @@ export default function Links() {
         {
             id: 'title', owner: 'linkmend', header: 'Link to', minWidth: 280,
             cell: (row) => h('div', { className: 'lm-title' },
-                h('button', { type: 'button', onClick: () => go({ fix: row.id }) }, nameOf(row)),
+                h('button', { type: 'button', 'data-lm-row': row.id, onClick: () => open(row) }, nameOf(row)),
                 h('p', { className: 'lm-quiet' }, (row.title || !row.words ? '' : 'Linked on “' + row.words + '”. ') + heldBy(row)),
                 h('div', { className: 'lm-actions' },
-                    h(Button, { variant: 'link', size: 'sm', 'aria-label': (tab === 'broken' ? 'Fix ' : 'Open ') + nameOf(row), onClick: () => go({ fix: row.id }) }, tab === 'broken' ? 'Fix' : 'Open'),
+                    h(Button, { variant: 'link', size: 'sm', 'aria-label': (tab === 'broken' ? 'Fix ' : 'Open ') + nameOf(row), onClick: () => open(row) }, tab === 'broken' ? 'Fix' : 'Open'),
                     tab === 'broken' ? h(Button, { variant: 'link', size: 'sm', disabled: busy, 'aria-label': 'Ignore ' + nameOf(row), onClick: () => ignore([row.id]) }, 'Ignore') : null,
                     tab === 'ignored' ? h(Button, { variant: 'link', size: 'sm', disabled: busy, 'aria-label': 'Stop ignoring ' + nameOf(row), onClick: () => restore([row.id]) }, 'Stop ignoring') : null)),
         },
         { id: 'state', owner: 'linkmend', header: 'What happened', width: 180, cell: (row) => pill(row.state) },
-        { id: 'articles', owner: 'linkmend', header: 'Articles', width: 116, className: 'text-right tabular-nums', sort: { key: 'articles', direction: order === 'least' ? 'asc' : 'desc' }, cell: (row) => number(row.articles) },
+        { id: 'articles', owner: 'linkmend', header: 'Articles', width: 116, className: 'text-right tabular-nums', sort: { key: 'articles', direction: order === 'least' ? 'asc' : 'desc' }, cell: (row) => h(Fragment, null, number(row.articles), h('span', { className: 'lm-unit' }, row.articles === 1 ? ' article' : ' articles')) },
     ];
 
     const empty = q !== '' ? h(EmptyState, { kind: 'nothing-matches', title: 'No links match', description: 'Try fewer words.', clearHref: address({ q: null, page: null }) })
@@ -168,7 +179,7 @@ export default function Links() {
     }));
 
     return h('div', { className: 'lm' },
-        h(PageHeader, { title: 'Broken links', showTitle: true, description: (counts.broken > 0 ? number(counts.broken) + ' to look at. ' : '') + last, actions: again }),
+        h(PageHeader, { title: 'Broken links', showTitle: true, as: 'div', description: (counts.broken > 0 ? number(counts.broken) + ' to look at. ' : '') + last, actions: again }),
         running ? h(Check, { check }) : null,
         check.state === 'stopped' ? h(Notice, { tone: 'warn', title: 'The last check didn’t finish.' }, 'Choose Check again to start a new one.') : null,
         h(Summary, { summary }),
@@ -184,5 +195,5 @@ export default function Links() {
         }),
         h(Panel, null, h(PanelHeader, null, h('h2', null, 'Coming soon')), h(PanelBody, null,
             h('ul', { className: 'lm-soon' }, SOON.map(([name, what]) => h('li', { key: name }, h('p', null, h('strong', null, name), ' ', soon()), h('p', { className: 'lm-quiet' }, what)))))),
-        fix ? h(Fix, { post: fix, close: () => go({ fix: null }) }) : null);
+        shown && shown.id !== closed ? h(Fix, { post: shown, close }) : null);
 }

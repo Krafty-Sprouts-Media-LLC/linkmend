@@ -27,3 +27,6 @@
 .lm-articles li { display: grid; justify-items: start; gap: 2px; overflow-wrap: anywhere; }
 .lm-articles u { text-underline-offset: 3px; }
 @media (max-width: 639.98px) { .lm-search { width: 100%; } }
+.lm-wait { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+/* A phone draws no column headings, so the number says what it counts. */
+@media (min-width: 640px) { .lm-unit { display: none; } }

@@ -23,8 +23,8 @@
         "ContentVisibilityChanged"
     ],
     "jobs": [
-        {"key": "check-site", "label": "Check the whole site for broken links"},
-        {"key": "check-posts", "label": "Check the posts your articles link to"},
+        {"key": "check-site", "label": "Check the whole site for broken links", "long": true},
+        {"key": "check-posts", "label": "Check the posts your articles link to", "long": true},
         {"key": "read-item", "label": "Read an article for links"}
     ],
     "schedules": [

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Reads every published article, a hundred at a time.
+ * Reads every published article, two thousand in a run.
  *
  * @package Linkmend
  *
@@ -33,7 +33,7 @@ final readonly class CheckSite implements JobHandler
     /** What a second check is told while one runs. */
     public const string BUSY = 'A check is already running.';
 
-    /** Articles read in one run, so a run fits the time Teme allows. */
+    /** Articles asked for at once. */
     private const int EACH = 100;
 
     public function __construct(
@@ -41,6 +41,8 @@ final readonly class CheckSite implements JobHandler
         private PublishedCounter $counter,
         private ArticleReader $articles,
         private Jobs $jobs,
+        // Few runs, because each is a line in Tools › Jobs; two thousand is a few minutes of the thirty a long job has.
+        private int $most = 2000,
     ) {}
 
     public function handle(JobContext $context): void
@@ -64,23 +66,27 @@ final readonly class CheckSite implements JobHandler
             return;
         }
 
-        $page = $this->content->published(new ItemQuery(after: is_string($after) ? $after : null, limit: self::EACH));
         // Carried from run to run, never added up in the table, so a run tried again counts once.
-        $before = (int) ($context->payload()['read'] ?? 0);
-        $read = $before + count($page->items);
+        $before = $read = (int) ($context->payload()['read'] ?? 0);
 
-        foreach ($page->items as $done => $item) {
-            if ($done % 25 === 0) {
-                $context->progress(min($before + $done, $total), $total, 'Reading articles');
+        do {
+            $page = $this->content->published(new ItemQuery(after: is_string($after) ? $after : null, limit: self::EACH));
+
+            foreach ($page->items as $done => $item) {
+                if ($done % 25 === 0) {
+                    $context->progress(min($read + $done, $total), $total, 'Reading articles');
+                }
+
+                $this->articles->read($item->id);
             }
 
-            $this->articles->read($item->id);
-        }
+            $read += count($page->items);
+            $after = $page->next;
+            Store::moveCheck($check, $read);
+        } while ($after !== null && $read - $before < $this->most);
 
-        Store::moveCheck($check, $read);
-
-        if ($page->next !== null) {
-            $this->jobs->queue(self::KEY, ['check' => $check, 'after' => $page->next, 'read' => $read], null, new QueueOptions(uniqueKey: 'check-site:'.$check));
+        if ($after !== null) {
+            $this->jobs->queue(self::KEY, ['check' => $check, 'after' => $after, 'read' => $read], null, new QueueOptions(uniqueKey: 'check-site:'.$check));
             $context->summary('Read '.number_format($read).' of '.number_format($total).' articles so far.');
 
             return;

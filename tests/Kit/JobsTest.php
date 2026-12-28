@@ -43,7 +43,7 @@ it('finds a link to a deleted post from the schedule alone', function (): void {
         ->and(DB::table('linkmend_checks')->value('finished_at'))->not->toBeNull();
 });
 
-it('reads more articles than one run holds', function (): void {
+it('reads more articles than Teme lists at once', function (): void {
     foreach (range(1, 101) as $number) {
         $this->publish("Article {$number}");
     }
@@ -52,7 +52,27 @@ it('reads more articles than one run holds', function (): void {
 
     expect(DB::table('linkmend_items')->count())->toBe(101)
         ->and((array) DB::table('linkmend_checks')->first(['read', 'total']))->toBe(['read' => 101, 'total' => 101])
-        ->and(DB::table('linkmend_checks')->count())->toBe(1);
+        ->and(DB::table('linkmend_checks')->count())->toBe(1)
+        // One line in Tools › Jobs to start it and one to read, not one for every hundred articles.
+        ->and(DB::table('tracked_jobs')->where('label', 'Check the whole site for broken links')->count())->toBe(2);
+});
+
+it('goes on in another run when one has read its share', function (): void {
+    foreach (range(1, 101) as $number) {
+        $this->publish("Article {$number}");
+    }
+
+    $this->linkmend->enable();
+    $check = Store::startCheck(101);
+    $jobs = Mockery::mock(Jobs::class);
+    $jobs->shouldReceive('queue')->once()->withArgs(fn (string $key, array $payload): bool => $key === 'check-site' && $payload['check'] === $check && $payload['read'] === 100 && is_string($payload['after']))->andReturn('run');
+    $context = Mockery::mock(JobContext::class)->shouldIgnoreMissing();
+    $context->shouldReceive('payload')->andReturn(['check' => $check]);
+    $doors = app(PluginContentReader::class);
+
+    (new CheckSite($doors, $doors, new ArticleReader($doors, $doors), $jobs, 100))->handle($context);
+
+    expect(DB::table('linkmend_items')->count())->toBe(100)->and(DB::table('linkmend_checks')->where('id', $check)->value('read'))->toBe(100);
 });
 
 it('hears an article being published', function (): void {

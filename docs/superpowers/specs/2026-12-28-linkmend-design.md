@@ -97,7 +97,7 @@ Of addresses, it keeps only those on this site: a path starting `/`, or a full a
 | Every day, or as often as the settings say | Every published item is read again, and every address is checked again. Teme's list of items doesn't say which changed, and an import announces nothing, so all are read; an item whose revision is the same is left as recorded |
 | "Check again" | The same, now |
 
-Reading is cut into runs of 100 items, each queuing the next, so a run fits Teme's 75 seconds. An item too large to read in one piece is counted and named in the job's closing line. The daily check catches what no hook announces, such as a redirect someone deletes or an address pattern changed in Settings.
+Reading is a long job, 2,000 items a run, each queuing the next: shorter runs would fill Tools › Jobs with a line for every hundred articles. On a site of 6,656 articles a check took five and a half minutes. An item too large to read in one piece is counted and named in the job's closing line. The daily check catches what no hook announces, such as a redirect someone deletes or an address pattern changed in Settings.
 
 ## Checking an address
 

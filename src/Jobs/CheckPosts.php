@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Checks every post that articles link to, two hundred at a time.
+ * Checks every post that articles link to, two thousand in a run.
  *
  * @package Linkmend
  *
@@ -28,7 +28,7 @@ final readonly class CheckPosts implements JobHandler
     public const string KEY = 'check-posts';
 
     /** Posts checked in one run. */
-    private const int EACH = 200;
+    private const int EACH = 2000;
 
     public function __construct(private PostCheck $posts, private Jobs $jobs) {}
 
@@ -44,7 +44,12 @@ final readonly class CheckPosts implements JobHandler
         $for = new ActingFor($context);
         $posts = Store::postsAfter((int) $after, self::EACH);
 
-        foreach ($posts as $post) {
+        foreach (array_values($posts) as $done => $post) {
+            if ($done % 100 === 0) {
+                $context->progress($done, count($posts), 'Checking linked posts');
+                Store::moveCheck($check);
+            }
+
             $this->posts->record($post, $for->personId, $for->trusted);
         }
 
