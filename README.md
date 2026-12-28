@@ -1,8 +1,12 @@
+<img src="art/icon.png" width="96" height="96" alt="">
+
 # Linkmend for Teme
 
 Finds links in your published articles to posts that were deleted or aren’t published.
 
 When a post goes, Teme shows the words that linked to it with no link, so nobody notices. Linkmend lists those links, says what happened to each post, and opens every article that holds one.
+
+![The Broken links page: 37 of 1,284 links are broken, listed with what happened to each post](art/list.png)
 
 ## What it does
 
