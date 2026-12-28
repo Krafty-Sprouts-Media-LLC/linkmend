@@ -34,6 +34,17 @@
         "tables": ["linkmend_items", "linkmend_addresses", "linkmend_links", "linkmend_checks"]
     },
     "contributes": {
+        "pages": [
+            {
+                "id": "links",
+                "label": "Broken links",
+                "icon": "link",
+                "place": "tools",
+                "entry": "dist/links.js",
+                "style": "dist/links.css",
+                "permission": "plugin.linkmend.manage"
+            }
+        ],
         "settings": [
             {
                 "key": "check_every",

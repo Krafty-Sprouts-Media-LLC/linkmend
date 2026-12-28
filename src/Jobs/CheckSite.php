@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace KraftySprouts\Linkmend\Jobs;
 
 use KraftySprouts\Linkmend\Reading\ArticleReader;
+use KraftySprouts\Linkmend\Report;
 use KraftySprouts\Linkmend\Store;
 use Teme\Contracts\Content\ContentReader;
 use Teme\Contracts\Content\ItemQuery;
@@ -28,6 +29,9 @@ use Teme\Contracts\Jobs\QueueOptions;
 final readonly class CheckSite implements JobHandler
 {
     public const string KEY = 'check-site';
+
+    /** What a second check is told while one runs. */
+    public const string BUSY = 'A check is already running.';
 
     /** Articles read in one run, so a run fits the time Teme allows. */
     private const int EACH = 100;
@@ -46,6 +50,12 @@ final readonly class CheckSite implements JobHandler
         $total = $this->counter->countPublished(new ItemQuery);
 
         if (! is_string($check)) {
+            if (Report::check()['state'] === 'running') {
+                $context->summary(self::BUSY);
+
+                return;
+            }
+
             $check = Store::startCheck($total);
             $after = null;
         }

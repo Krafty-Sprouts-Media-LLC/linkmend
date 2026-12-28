@@ -116,6 +116,19 @@ final class Store
         ]);
     }
 
+    /**
+     * Leaves posts out of the broken list, or lists them again.
+     *
+     * @param  list<int>  $ids  the IDs of their rows
+     */
+    public static function ignore(array $ids, bool $ignored): void
+    {
+        DB::transaction(function () use ($ids, $ignored): void {
+            DB::table('linkmend_addresses')->whereIn('id', $ids)->update(['ignored_at' => $ignored ? now() : null]);
+            self::prune();
+        });
+    }
+
     /** Marks a post whose state can't be told any more as one to check again. */
     public static function forgetState(string $itemId): void
     {

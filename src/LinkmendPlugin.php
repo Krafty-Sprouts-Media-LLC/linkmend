@@ -14,11 +14,14 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Linkmend;
 
+use KraftySprouts\Linkmend\Admin\LinksPage;
 use KraftySprouts\Linkmend\Jobs\CheckPosts;
 use KraftySprouts\Linkmend\Jobs\CheckSite;
 use KraftySprouts\Linkmend\Jobs\ReadItem;
 use KraftySprouts\Linkmend\Reading\ArticleReader;
 use KraftySprouts\Linkmend\Reading\PostCheck;
+use Teme\Contracts\Admin\HasPluginPages;
+use Teme\Contracts\Admin\PageRequest;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReader;
@@ -34,9 +37,11 @@ use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
 use Teme\Contracts\Plugins\Plugin;
+use Teme\Contracts\Site\SiteInfo;
+use Teme\Contracts\Plugins\ActionAnswer;
 
 /** Joins Linkmend's parts to Teme. It holds no rules of its own. */
-final readonly class LinkmendPlugin implements Plugin, PluginHasJobs
+final readonly class LinkmendPlugin implements HasPluginPages, Plugin, PluginHasJobs
 {
     public function __construct(
         private ContentReader $content,
@@ -44,6 +49,7 @@ final readonly class LinkmendPlugin implements Plugin, PluginHasJobs
         private ItemCardReader $cards,
         private PublishedCounter $counter,
         private Jobs $jobs,
+        private SiteInfo $site,
     ) {}
 
     public function register(Hooks $hooks): void
@@ -73,6 +79,21 @@ final readonly class LinkmendPlugin implements Plugin, PluginHasJobs
             CheckPosts::KEY => new CheckPosts($posts, $this->jobs),
             ReadItem::KEY => new ReadItem($articles, $posts),
         ];
+    }
+
+    public function pageProps(string $page, PageRequest $request): array
+    {
+        return $this->page()->props($request);
+    }
+
+    public function pageAct(string $page, string $action, array $input, PageRequest $request): ActionAnswer
+    {
+        return $this->page()->act($action, $input);
+    }
+
+    private function page(): LinksPage
+    {
+        return new LinksPage($this->site, $this->counter, $this->jobs);
     }
 
     /** Reads an article soon; a burst of publishing reads it once. */
